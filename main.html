@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stylish Calculator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      background: #fff;
+    }
+
+    .calculator {
+      background: #111827;
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 0 25px rgba(34,211,238,.5);
+      width: 320px;
+      color: #f8fafc;
+    }
+
+    .display {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      border-bottom: 1px solid #334155;
+      padding: 20px;
+      font-size: 1.6rem;
+      text-align: right;
+      color: #e2e8f0;
+      text-shadow: 0 0 8px #22d3ee;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      min-height: 50px;
+    }
+
+    .display #result {
+      font-size: 1rem;
+      color: #38bdf8;
+      text-shadow: none;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    button.key {
+      border: none;
+      background: #1e293b;
+      color: #f1f5f9;
+      font-size: 20px;
+      border-radius: 14px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: inset 0 0 5px rgba(255,255,255,.05), 0 4px 10px rgba(0,0,0,.4);
+    }
+
+    button.key:hover {
+      transform: translateY(-2px) scale(1.05);
+      box-shadow: 0 6px 15px rgba(34,211,238,.4);
+    }
+
+    button.key:active {
+      transform: scale(0.95);
+      filter: brightness(1.3);
+    }
+
+    /* Operators with colors */
+    .key.op[data-op="+"] { background: #065f46; }   /* Green */
+    .key.op[data-op="−"] { background: #7f1d1d; }  /* Red */
+    .key.op[data-op="×"] { background: #4c1d95; }  /* Purple */
+    .key.op[data-op="÷"] { background: #1e3a8a; }  /* Blue */
+
+    /* Special keys */
+    .key.eq { background: #22c55e; color: white; }
+    .key.ac { background: #dc2626; color: white; }
+
+    /* Plus button spans 2 rows */
+    .key.plus {
+      grid-row: span 2;
+      font-size: 26px;
+    }
+  </style>
+</head>
+<body>
+  <div class="calculator">
+    <div class="display">
+      <div id="expression"></div>
+      <div id="result">&nbsp;</div>
+    </div>
+    <div class="keys">
+      <button class="key ac">AC</button>
+      <button class="key back">⌫</button>
+      <button class="key paren">( )</button>
+      <button class="key op" data-op="÷">÷</button>
+
+      <button class="key">7</button>
+      <button class="key">8</button>
+      <button class="key">9</button>
+      <button class="key op" data-op="×">×</button>
+
+      <button class="key">4</button>
+      <button class="key">5</button>
+      <button class="key">6</button>
+      <button class="key op" data-op="−">−</button>
+
+      <button class="key">1</button>
+      <button class="key">2</button>
+      <button class="key">3</button>
+      <button class="key op plus" data-op="+">+</button>
+
+      <button class="key">0</button>
+      <button class="key">.</button>
+      <button class="key eq">=</button>
+    </div>
+  </div>
+
+  <script>
+    const exprEl = document.getElementById('expression');
+    const resultEl = document.getElementById('result');
+    let expr = "";
+
+    function setExpr(val) {
+      expr = val;
+      exprEl.textContent = expr;
+      updatePreview();
+    }
+
+    function append(token) {
+      const last = expr.slice(-1);
+      const isOp = /[+\-×÷]/.test(token);
+      const lastIsOp = /[+\-×÷]/.test(last);
+
+      if (isOp && lastIsOp) {
+        setExpr(expr.slice(0, -1) + token);
+        return;
+      }
+      if (token === '.') {
+        const seg = currentNumberSegment();
+        if (seg.includes('.')) return;
+        if (seg === '' || /[+\-×÷(]$/.test(expr) || expr === '') {
+          token = '0.';
+        }
+      }
+      setExpr(expr + token);
+    }
+
+    function currentNumberSegment() {
+      const match = expr.match(/([0-9.]+)$/);
+      return match ? match[1] : "";
+    }
+
+    function normalize(exp) {
+      return exp.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+    }
+
+    function safeEval(expression) {
+      if (expression.trim() === "") return null;
+      const cleaned = normalize(expression).replace(/\s+/g, '');
+      if (!/^[-+*/() .\d]*$/.test(cleaned)) return null;
+      try {
+        const result = Function(`"use strict"; return (${cleaned})`)();
+        if (!isFinite(result)) return '∞';
+        return result;
+      } catch {
+        return null;
+      }
+    }
+
+    function updatePreview() {
+      if (!expr) {
+        resultEl.textContent = '\u00A0';
+        return;
+      }
+      const val = safeEval(expr);
+      if (val === null) {
+        resultEl.textContent = '\u00A0';
+      } else {
+        resultEl.textContent = '= ' + val;
+      }
+    }
+
+    function calculate() {
+      const val = safeEval(expr);
+      if (val !== null) {
+        setExpr(String(val));
+        resultEl.textContent = '\u00A0'; // clear preview after final calc
+      }
+    }
+
+    function clearAll() { setExpr(""); }
+    function backspace() { setExpr(expr.slice(0, -1)); }
+
+    function toggleParen() {
+      const openCount = (expr.match(/\(/g) || []).length;
+      const closeCount = (expr.match(/\)/g) || []).length;
+      if (openCount === closeCount || /[+\-×÷(]$/.test(expr)) {
+        setExpr(expr + '(');
+      } else {
+        setExpr(expr + ')');
+      }
+    }
+
+    document.querySelectorAll('.key').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('ac')) { clearAll(); }
+        else if (btn.classList.contains('back')) { backspace(); }
+        else if (btn.classList.contains('paren')) { toggleParen(); }
+        else if (btn.classList.contains('op')) { append(btn.dataset.op); }
+        else if (btn.classList.contains('eq')) { calculate(); }
+        else { append(btn.textContent.trim()); }
+      });
+    });
+
+    // Keyboard support
+    document.addEventListener('keydown', e => {
+      if (e.key >= '0' && e.key <= '9') { append(e.key); }
+      else if ("+-*/".includes(e.key)) {
+        append(e.key.replace('*', '×').replace('/', '÷'));
+      }
+      else if (e.key === '.') { append('.'); }
+      else if (e.key === '(' || e.key === ')') { append(e.key); }
+      else if (e.key === 'Backspace') { backspace(); }
+      else if (e.key === 'Enter') { calculate(); }
+      else if (e.key === 'Escape') { clearAll(); }
+    });
+  </script>
+</body>
+</html>
